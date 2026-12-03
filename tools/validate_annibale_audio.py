@@ -36,6 +36,8 @@ for name in files[:8]:
   result=out/(name+'-'+variant+'.dtb')
   subprocess.run([str(overlay),'-i',str(out/(name+'.dtb')),'-o',str(result),str(out/'annibale-sm8750-overlay.dtb'),str(out/'sun-audio.dtb'),str(out/f'annibale-audio-{variant}-test.dtb')],check=True)
   f=Fdt(result.read_bytes());snd=f.nodes[f.symbol('sun_snd')];ph={cells(v['phandle'])[0]:p for p,v in f.nodes.items() if 'phandle' in v}
+  # Stock OS4 has no unsupported-accessory indicator on this sound card.
+  assert 'qcom,unsupported-typec-analog-acc' not in snd,(name,variant)
   assert cells(snd['qcom,tdm-max-slots'])==[2]
   assert cells(snd['qcom,tdm-clk-attribute'])==[4]*8
   assert cells(snd['qcom,wsa-max-devs'])==[0]
@@ -58,5 +60,5 @@ for name in files[:8]:
    assert [f.nodes[p+'/mux']['pins'] for p in nodes]==[b'gpio183\0',b'gpio182\0']
    assert all(level in f.nodes[p+'/config'] for p in nodes)
   rows.append({'base':name,'variant':variant,'sha256':hashlib.sha256(result.read_bytes()).hexdigest(),'codec_nodes':codec_paths})
-record={'status':'passed','compositions':rows,'checks':['default-off and exclusive Kbuild selector in always-y','two ordered homogeneous enabled-family codec phandles','no opposite-family codec nodes','secondary TDM 2 slots, eight clock attributes 4','secondary TDM pins 121/123/122/124','WSA count zero','DMIC enable GPIO183/182 active-high and sleep-low'], 'scope':'SoC + common audio + one candidate overlay; syntax and selected final-tree assertions only; not full peripheral composition, bootloader DT table or hardware.'}
+record={'status':'passed','compositions':rows,'checks':['default-off and exclusive Kbuild selector in always-y','two ordered homogeneous enabled-family codec phandles','no opposite-family codec nodes','secondary TDM 2 slots, eight clock attributes 4','secondary TDM pins 121/123/122/124','stock USB-C unsupported-accessory indicator absent','WSA count zero','DMIC enable GPIO183/182 active-high and sleep-low'], 'scope':'SoC + common audio + one candidate overlay; syntax and selected final-tree assertions only; not full peripheral composition, bootloader DT table or hardware.'}
 (out/'validation.json').write_text(json.dumps(record,indent=2)+'\n');print('PASS',len(rows),'audio candidate compositions')

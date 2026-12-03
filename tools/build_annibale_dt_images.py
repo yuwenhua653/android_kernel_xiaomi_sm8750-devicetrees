@@ -202,6 +202,9 @@ def main():
                 subprocess.run([str(args.fdtoverlay), '-i', str(base), '-o', str(merged), str(selected)], check=True)
                 before, after = Fdt(old[name, family, mode].read_bytes()), Fdt(merged.read_bytes())
                 evidence = equivalent(before, after, Fdt(selected.read_bytes()))
+                sound_card = after.nodes[after.symbol('sun_snd')]
+                require('qcom,unsupported-typec-analog-acc' not in sound_card,
+                        f'{name}/{family}/{mode}: unexpected USB-C unsupported-headset policy')
                 multimedia(after, 'v2' if name.endswith('-v2') else 'v1')
                 # Entire tree equivalence above compares the camera sensors to the prior layered tree.
                 interactive(after, family, after, mode == 'native')
