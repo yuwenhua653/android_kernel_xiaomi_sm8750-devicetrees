@@ -20,6 +20,49 @@ def strings(value):
     return value.rstrip(b'\0').decode().split('\0')
 
 
+def check_nfc_and_speakers(tree, family, codecs):
+    nodes = tree.nodes
+    nfc_bus = tree.symbol('qupv3_se0_i2c')
+    audio_bus = tree.symbol('qupv3_hub_i2c0')
+    tlmm = cells(nodes[tree.symbol('tlmm')]['phandle'])
+
+    def enabled(path):
+        while path:
+            if nodes[path].get('status', b'okay\0') not in (b'ok\0', b'okay\0'):
+                return False
+            path = path.rpartition('/')[0]
+        return True
+
+    def device_at(bus, address):
+        matches = [n for n in tree.children(bus) if enabled(n)
+                   and nodes[n].get('reg') == address.to_bytes(4, 'big')]
+        require(len(matches) == 1, f'{bus}@{address:#x}: expected one enabled I2C device')
+        return matches[0]
+
+    # All eight normal OS4 DT compositions use the NXP controller and these TLMM lines.
+    nfc = device_at(nfc_bus, 0x28)
+    require('qcom,sn-nci' in strings(nodes[nfc]['compatible']), 'unexpected NFC controller at 0x28')
+    for key, gpio in (('qcom,sn-irq', 75), ('qcom,sn-ven', 34), ('qcom,sn-clkreq', 35)):
+        require(cells(nodes[nfc][key]) == tlmm + [gpio, 0], 'incorrect Annibale NFC ' + key)
+    require(cells(nodes[nfc]['interrupt-parent']) == tlmm and cells(nodes[nfc]['interrupts']) == [75, 0],
+            'incorrect Annibale NFC interrupt')
+    require(nodes[nfc].get('qcom,sn-szone') == b'enable\0', 'missing Annibale NFC secure zone')
+
+    families = {'tfa': (b'tfa,tfa98xx', (0x36, 0x34)), 'sia': (b'si,sia91xx-i2c', (0x6e, 0x6c))}
+    compatible, addresses = families[family]
+    require(codecs == [device_at(audio_bus, addr) for addr in addresses],
+            'speaker links must select the ordered pair on the Annibale audio I2C bus')
+    forbidden = {b'st,st21nfc', b'st,st54spi_gpio', b'cirrus,cs35l43', b'awinic,aw882xx_smartpa'}
+    forbidden.update(name for name, _ in families.values() if name != compatible)
+    for path, props in nodes.items():
+        types = set(props.get('compatible', b'').rstrip(b'\0').split(b'\0'))
+        if types.intersection(forbidden) and enabled(path):
+            raise ValueError('unselected NFC or speaker provider enabled: ' + path)
+        if b'qcom,sn-nci' in types and path != nfc and enabled(path):
+            raise ValueError('duplicate Annibale NFC controller: ' + path)
+    return nfc
+
+
 def check(tree, family, camera_before, native_display=False):
     nodes = tree.nodes
     ph = {cells(p['phandle'])[0]: n for n, p in nodes.items() if 'phandle' in p}
@@ -27,6 +70,9 @@ def check(tree, family, camera_before, native_display=False):
                     'dsi_p11_42_0d_0a_p00_dsc_cmd', 'dsi_p11_42_0d_0a_p10_dsc_cmd',
                     'dsi_nt37801_amoled_video']
     expected_panels = [tree.symbol(n) for n in panel_labels]
+    thermal = nodes[tree.symbol('thermal_screen')]
+    require([ph.get(n) for n in cells(thermal['panel'])] == expected_panels,
+            'thermal-screen panel order differs from the Annibale stock overlay')
     pb_panels = [expected_panels[i] for i in (0, 2, 3)]
     gated = [n for n, p in nodes.items() if 'xiaomi,annibale-pb-quirks' in p]
     require(set(gated) == (set(pb_panels) if native_display else set()),
@@ -64,6 +110,7 @@ def check(tree, family, camera_before, native_display=False):
     codecs = [ph[n] for n in cells(snd['xiaomi,smartpa-codecs'])]
     compatible = b'tfa,tfa98xx\0' if family == 'tfa' else b'si,sia91xx-i2c\0'
     require(len(codecs) == 2 and all(nodes[n]['compatible'] == compatible for n in codecs), 'audio family overwritten')
+    nfc = check_nfc_and_speakers(tree, family, codecs)
     dmic = nodes[ph[cells(snd['qcom,cdc-dmic-enable-gpios'])[0]]]
     require(dmic['compatible'] == b'qcom,msm-cdc-pinctrl\0', 'DMIC provider overwritten')
     # No final overlay may silently rewrite the already composed sensor nodes.
@@ -74,7 +121,7 @@ def check(tree, family, camera_before, native_display=False):
     require(all(nodes[n] == p for n, p in sensors.items()), 'display/GPU composition changed sensor properties')
     return {'touch_node': touch[0][0], 'panel_candidates': expected_panels,
             'gpu_compatible': strings(gpu['compatible']), 'ufs_phy_compatible': strings(phy['compatible']),
-            'camera_nodes_preserved': sorted(sensors), 'audio_codec_nodes': codecs}
+            'camera_nodes_preserved': sorted(sensors), 'audio_codec_nodes': codecs, 'nfc_node': nfc}
 
 
 def main():

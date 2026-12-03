@@ -39,7 +39,7 @@ def main():
     check(Fdt(native), 'tfa', camera, True)
     rejected = []
     for case in ('default_as_native', 'native_as_default', 'pa_gate', 'wrong_id',
-                 'read_length', 'read_command', 'read_state', 'brightness_range'):
+                 'read_length', 'read_command', 'read_state', 'brightness_range', 'thermal_panel_order'):
         tree = Fdt(original if case == 'default_as_native' else native)
         pb = tree.nodes[tree.symbol('dsi_p11_42_0d_0a_dsc_cmd')]
         if case == 'pa_gate':
@@ -49,6 +49,9 @@ def main():
         elif case == 'read_command': pb['mi,mdss-dsi-panel-build-id-read-command'] = bytes(8)
         elif case == 'read_state': pb['mi,mdss-dsi-panel-build-id-read-command-state'] = b'dsi_lp_mode\0'
         elif case == 'brightness_range': pb['qcom,mdss-dsi-bl-max-level'] = (6750).to_bytes(4, 'big')
+        elif case == 'thermal_panel_order':
+            node = tree.nodes[tree.symbol('thermal_screen')]
+            node['panel'] = node['panel'][4:] + node['panel'][:4]
         try:
             check(tree, 'tfa', camera, case != 'native_as_default')
         except ValueError as error:
@@ -56,7 +59,7 @@ def main():
         else:
             raise AssertionError('accepted malformed fixture: ' + case)
     args.output.write_text(json.dumps({'status': 'passed', 'kbuild': rows, 'rejected': rejected}, indent=2)+'\n')
-    print('PASS: five Kbuild selections and eight rejected display fixtures')
+    print(f'PASS: {len(rows)} Kbuild selections and {len(rejected)} rejected display fixtures')
 
 
 if __name__ == '__main__':
