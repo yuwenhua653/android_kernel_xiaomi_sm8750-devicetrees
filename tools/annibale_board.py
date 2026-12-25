@@ -136,7 +136,40 @@ def check_inventory(tree):
             'statistics QMP must resolve to the active AOSS controller')
 
 
+AVDD = '/soc/display_gpio_regulator@1'
+VDDD = '/soc/display_panel_vddd'
+
+
+def check_panel_supplies(tree):
+    nodes = tree.nodes
+    tlmm = '/soc/pinctrl@f000000'
+    ids = phandles(tree)
+
+    def rail(path, name, compatible, uv):
+        props = nodes.get(path, {})
+        require(props and active(nodes, path) and props.get('regulator-name') == name and
+                props.get('compatible') == compatible and 'regulator-boot-on' in props and
+                'enable-active-high' in props and
+                props.get('regulator-min-microvolt') == props.get('regulator-max-microvolt') ==
+                uv.to_bytes(4, 'big'), 'wrong panel rail: ' + path)
+        return props
+
+    avdd = rail(AVDD, b'display_panel_avdd\0', b'qti-regulator-fixed\0', 5500000)
+    proxy = avdd.get('proxy-supply', b'')
+    require(len(proxy) == 4 and ids.get(cells(proxy)[0]) == AVDD and
+            'qcom,proxy-consumer-enable' in avdd and
+            not {'gpio', 'gpios', 'enable-gpios', 'enable-gpio'}.intersection(avdd),
+            'invalid AVDD proxy or unexpected enable GPIO')
+    vddd = rail(VDDD, b'display_panel_vddd\0', b'regulator-fixed\0', 1100000)
+    gpio = vddd.get('gpio', b'')
+    require(len(gpio) == 12 and ids.get(cells(gpio)[0]) == tlmm and active(nodes, tlmm) and
+            cells(gpio)[1:] == [120, 0] and
+            not {'gpios', 'enable-gpios', 'enable-gpio'}.intersection(vddd),
+            'invalid VDDD enable GPIO')
+
+
 def check_services(tree):
+    check_panel_supplies(tree)
     check_inventory(tree)
     nodes = tree.nodes
     bus = tree.symbol('qupv3_se3_i2c')
@@ -186,6 +219,10 @@ def check_rejections(tree, base):
            'statistics window')
     reject(check_inventory, '/soc/ram@c3f0000', 'qcom,qmp', bytes(4), 'active AOSS')
     reject(check_inventory, '/soc/power-controller@c300000', 'status', b'disabled\0', 'active AOSS')
+    reject(check_panel_supplies, AVDD, 'gpio', bytes(12), 'AVDD proxy')
+    reject(check_panel_supplies, AVDD, 'proxy-supply', bytes(4), 'AVDD proxy')
+    reject(check_panel_supplies, VDDD, 'gpio', bytes(12), 'VDDD enable')
+    reject(check_panel_supplies, VDDD, 'regulator-min-microvolt', bytes(4), 'wrong panel rail')
     reject(check_services, tree.symbol('wcd_usbss'), 'status', b'okay\0', 'USB-C switch')
     reject(data, '/soc/ipclite/cam/ipclite_signal_2', 'interrupts', bytes(12), 'IPCLite signal')
     if not base.startswith('sunp'):

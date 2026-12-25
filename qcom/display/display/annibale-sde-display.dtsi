@@ -5,6 +5,13 @@
 #include "dsi-panel-p11-42-0d-0a-p10-dsc-cmd.dtsi"
 #include "dsi-panel-nt37801-dsc-wqhd-plus-video.dtsi"
 
+/* Annibale stock DTs keep the AVDD proxy without assigning PM8550 GPIO 11
+ * to its enable line. Drop the Sun MTP assignment in this overlay only.
+ */
+&display_panel_avdd {
+	/delete-property/ gpio;
+};
+
 &soc {
 	display_panel_vddd: display_panel_vddd {
 		compatible = "regulator-fixed";
