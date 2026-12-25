@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/* First passive trip caps the cluster. Preserve the separate hotplug trips. */
+#include <dt-bindings/thermal/thermal_qti.h>
+
+&thermal_zones {
+	cpu-0-0-0 {
+		polling-delay-passive = <4>;
+		cooling-maps {
+			cpu000_cdev {
+				cooling-device = <&CPU0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+
+	cpu-0-2-0 {
+		polling-delay-passive = <4>;
+		cooling-maps {
+			cpu020_cdev {
+				cooling-device = <&CPU0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+
+	cpu-0-2-1 {
+		polling-delay-passive = <4>;
+		cooling-maps {
+			cpu021_cdev {
+				cooling-device = <&CPU0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+
+	cpu-0-4-0 {
+		polling-delay-passive = <4>;
+		cooling-maps {
+			cpu040_cdev {
+				cooling-device = <&CPU0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+
+	cpu-0-4-1 {
+		polling-delay-passive = <4>;
+		cooling-maps {
+			cpu041_cdev {
+				cooling-device = <&CPU0 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+
+	cpu-1-0-0 {
+		polling-delay-passive = <4>;
+		cooling-maps {
+			cpu100_cdev {
+				cooling-device = <&CPU6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+
+	cpu-1-0-1 {
+		polling-delay-passive = <4>;
+		cooling-maps {
+			cpu101_cdev {
+				cooling-device = <&CPU6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+
+	cpu-1-1-0 {
+		polling-delay-passive = <4>;
+		cooling-maps {
+			cpu110_cdev {
+				cooling-device = <&CPU6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+
+	cpu-1-1-1 {
+		polling-delay-passive = <4>;
+		cooling-maps {
+			cpu111_cdev {
+				cooling-device = <&CPU6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+			};
+		};
+	};
+};

@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/* Annibale TP only. Other selectors retain the SUN/SUNP trip temperatures. */
+
+&cpu0_emerg0 {
+	temperature = <95000>;
+};
+
+&cpu2_emerg0 {
+	temperature = <95000>;
+};
+
+&cpu2_emerg1 {
+	temperature = <95000>;
+};
+
+&cpu4_emerg0 {
+	temperature = <95000>;
+};
+
+&cpu4_emerg1 {
+	temperature = <95000>;
+};
+
+&cpu6_emerg0 {
+	temperature = <95000>;
+};
+
+&cpu6_emerg1 {
+	temperature = <95000>;
+};
+
+&cpu7_emerg0 {
+	temperature = <95000>;
+};
+
+&cpu7_emerg1 {
+	temperature = <95000>;
+};
+
+&gpu0_tj_cfg {
+	temperature = <95000>;
+};
+
+&gpu1_tj_cfg {
+	temperature = <95000>;
+};
+
+&gpu2_tj_cfg {
+	temperature = <95000>;
+};
+
+&gpu3_tj_cfg {
+	temperature = <95000>;
+};
+
+&gpu4_tj_cfg {
+	temperature = <95000>;
+};
+
+&gpu5_tj_cfg {
+	temperature = <95000>;
+};
+
+&gpu6_tj_cfg {
+	temperature = <95000>;
+};
+
+&gpu7_tj_cfg {
+	temperature = <95000>;
+};

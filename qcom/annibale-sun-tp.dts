@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 #include "sun-tp.dts"
 #include "annibale-vm.dtsi"
+#include "annibale-thermal-cpu.dtsi"
+#include "annibale-thermal-tp.dtsi"
 #include "annibale-sun-peripherals.dtsi"

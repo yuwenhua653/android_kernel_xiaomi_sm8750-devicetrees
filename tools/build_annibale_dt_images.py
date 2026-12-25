@@ -17,6 +17,7 @@ from annibale_fdt import Fdt, cells, board_source
 from annibale_dt_equivalence import equivalent, require
 from annibale_board import check_memory, check_services, check_rejections
 from annibale_data_check import check_data, check_fence
+from annibale_thermal import check_thermal, check_thermal_rejections
 from validate_annibale_interactive import check as interactive
 from validate_annibale_multimedia import check as multimedia
 from validate_annibale_wireless import check as wireless
@@ -208,6 +209,8 @@ def main():
                 check_services(after)
                 check_data(after, name)
                 check_fence(after, name)
+                check_thermal(after, name)
+                check_thermal_rejections(after, name)
                 if family == "tfa" and mode == "default":
                     check_rejections(after, name)
                 sound_card = after.nodes[after.symbol('sun_snd')]
