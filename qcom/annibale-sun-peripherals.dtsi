@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/* Only the SUN bases with ids 618 and 0x100026a carry these devices. */
+#include "data/sun-ipa.dtsi"
+#include "data/smem-mailbox.dtsi"
+#include "fingerprint/sun-fingerprint.dtsi"

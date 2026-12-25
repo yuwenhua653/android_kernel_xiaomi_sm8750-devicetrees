@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 from pathlib import Path
 import subprocess,json,hashlib
-from annibale_fdt import Fdt,cells
+from annibale_fdt import Fdt,cells,board_source
 import argparse
 parser=argparse.ArgumentParser(description="Compile and check two opt-in audio families against eight SUN bases.")
 parser.add_argument('--kernel',type=Path,required=True)
@@ -28,7 +28,7 @@ for variant in ['', 'tfa', 'sia', 'invalid', 'tfa sia']:
 files=['sun','sun-v2','sun-tp','sun-tp-v2','sunp','sunp-v2','sunp-tp','sunp-tp-v2','annibale-sm8750-overlay','audio/sun-audio','audio/annibale-audio-tfa-test','audio/annibale-audio-sia-test']
 for rel in files:
  name=rel.split('/')[-1];cpp=out/(name+'.pp.dts');blob=out/(name+'.dtb')
- with cpp.open('w') as f:subprocess.run(['gcc','-E','-nostdinc','-undef','-D__DTS__','-x','assembler-with-cpp','-I'+str(kernel/'include'),'-I'+str(dts/'qcom'),'-I'+str(modules/'qcom/opensource/audio-kernel/include'),str(dts/'qcom'/(rel+'.dts'))],stdout=f,check=True)
+ with cpp.open('w') as f:subprocess.run(['gcc','-E','-nostdinc','-undef','-D__DTS__','-x','assembler-with-cpp','-I'+str(kernel/'include'),'-I'+str(dts/'qcom'),'-I'+str(modules/'qcom/opensource/audio-kernel/include'),'-I'+str(modules/'qcom/opensource/synx-kernel'),str(dts/'qcom'/board_source(rel))],stdout=f,check=True)
  with (out/(name+'.warnings')).open('w') as log:subprocess.run([str(dtc),'-@','-I','dts','-O','dtb','-o',str(blob),str(cpp)],stderr=log,check=True)
 rows=[]
 for name in files[:8]:

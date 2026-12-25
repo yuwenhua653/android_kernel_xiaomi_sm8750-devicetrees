@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/* OEMVM uses the board MiTEE channel. Keep the three trustedvm backends. */
+&{/soc/gh-secure-vm-loader@1} {
+	/delete-property/ virtio-backends;
+};

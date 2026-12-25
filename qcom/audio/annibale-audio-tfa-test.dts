@@ -8,6 +8,10 @@
 #include "sun-audio-overlay.dtsi"
 #include "annibale-audio-dmic.dtsi"
 
+&wcd939x_codec {
+ status = "disabled";
+};
+
 &sun_snd {
  qcom,tdm-max-slots = <0x2>;
  qcom,tdm-clk-attribute = <0x4 0x4 0x4 0x4 0x4 0x4 0x4 0x4>;

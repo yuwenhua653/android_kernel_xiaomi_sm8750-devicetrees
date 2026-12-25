@@ -8,6 +8,7 @@
 
 #include "sm8750-xiaomi-common.dtsi"
 #include "annibale-los-compat.dtsi"
+#include "annibale-services.dtsi"
 #include "annibale-charger-common.dtsi"
 #include "annibale-nfc-pinctrl.dtsi"
 #include "sm8750-ir-sensor-common.dtsi"
@@ -533,10 +534,63 @@
 		size = <0x0 0x3800000>;
 };
 
-/* mitee vm */
+/* Match the fixed firmware ranges before allocating the reusable heaps. */
 &reserved_memory {
+	dump_display_region@81cf4000 {
+		reg = <0x0 0x81cf4000 0x0 0x800>;
+		no-map;
+	};
+
+	adspslpi_region@9ee00000 {
+		reg = <0x0 0x9ee00000 0x0 0x4580000>;
+	};
+
+	xbl_ramdump_region@b8000000 {
+		reg = <0x0 0xb8000000 0x0 0x200000>;
+	};
+
+	non_secure_display_region {
+		size = <0x0 0xfc00000>;
+	};
+
+	/* One persistent backend. The SUN pool is dynamic and marked no-map. */
+	ramoops-region {
+		status = "disabled";
+	};
+
+	ramoops@a3500000 {
+		compatible = "ramoops";
+		reg = <0x0 0xa3500000 0x0 0x400000>;
+		console-size = <0x200000>;
+		pmsg-size = <0x200000>;
+	};
+};
+
+&soc {
+	qcom_ramoops {
+		status = "disabled";
+	};
+};
+
+/* MiTEE and Gunyah */
+&reserved_memory {
+	/*
+	 * SUN normally reserves a reusable OEM pool at 0xf7c00000. Annibale
+	 * gives its first 12 MiB to trustedvm, then uses two no-map ranges.
+	 * An overlay cannot delete a node inherited from the base DTB.
+	 */
+	oem_vm_region@f7c00000 {
+		status = "disabled";
+	};
+
+	trust_ui_vm_region@f3800000 {
+		reg = <0x0 0xf3800000 0x0 0x5000000>;
+	};
+
 	oem_vm_mem: oem_vm_region@f8800000 {
 		reg = <0x0 0xf8800000 0x0 0x3800000>;
+		no-map;
+		alignment = <0x0 0x400000>;
 	};
 
 	oem_vm_shm: shm@fc000000 {

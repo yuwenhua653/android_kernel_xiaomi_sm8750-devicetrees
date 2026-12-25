@@ -14,3 +14,9 @@
 	xiaomi,miboard-id = <0xB 0>;
 
 };
+
+/* Carry the board identity into a direct Kbuild merge. Preserve the base SoC ID. */
+&{/} {
+	qcom,board-id = <0x40008 0>;
+	xiaomi,miboard-id = <0xB 0>;
+};

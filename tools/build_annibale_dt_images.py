@@ -13,8 +13,10 @@ from pathlib import Path
 import struct
 import subprocess
 
-from annibale_fdt import Fdt, cells
+from annibale_fdt import Fdt, cells, board_source
 from annibale_dt_equivalence import equivalent, require
+from annibale_board import check_memory, check_services, check_rejections
+from annibale_data_check import check_data, check_fence
 from validate_annibale_interactive import check as interactive
 from validate_annibale_multimedia import check as multimedia
 from validate_annibale_wireless import check as wireless
@@ -121,10 +123,10 @@ def main():
 
     def preprocess(relative):
         if relative not in cached:
-            source = repo / 'qcom' / (relative + '.dts')
+            source = repo / 'qcom' / board_source(relative)
             cmd = ['gcc', '-E', '-nostdinc', '-undef', '-D__DTS__', '-x', 'assembler-with-cpp',
                    '-I' + str(args.kernel.resolve() / 'include'), '-I' + str(repo / 'qcom')]
-            for inc in ('audio-kernel/include', 'camera-kernel', 'display-drivers/include'):
+            for inc in ('audio-kernel/include', 'camera-kernel', 'display-drivers/include', 'synx-kernel'):
                 cmd += ['-I' + str(args.modules.resolve() / 'qcom/opensource' / inc)]
             text = subprocess.check_output(cmd + [str(source)], text=True)
             require(text.count('/dts-v1/;') == 1 and text.count('/plugin/;') <= 1,
@@ -202,6 +204,12 @@ def main():
                 subprocess.run([str(args.fdtoverlay), '-i', str(base), '-o', str(merged), str(selected)], check=True)
                 before, after = Fdt(old[name, family, mode].read_bytes()), Fdt(merged.read_bytes())
                 evidence = equivalent(before, after, Fdt(selected.read_bytes()))
+                check_memory(after)
+                check_services(after)
+                check_data(after, name)
+                check_fence(after, name)
+                if family == "tfa" and mode == "default":
+                    check_rejections(after, name)
                 sound_card = after.nodes[after.symbol('sun_snd')]
                 require('qcom,unsupported-typec-analog-acc' not in sound_card,
                         f'{name}/{family}/{mode}: unexpected USB-C unsupported-headset policy')

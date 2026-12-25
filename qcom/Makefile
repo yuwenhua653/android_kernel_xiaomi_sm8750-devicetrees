@@ -18,6 +18,8 @@ ifneq ($(CONFIG_ARCH_QTI_VM), y)
 SUN_BASE_DTB += sun.dtb sun-v2.dtb sun-tp.dtb sun-tp-v2.dtb
 SUN_APQ_BASE_DTB += sunp.dtb sunp-v2.dtb sunp-tp.dtb sunp-tp-v2.dtb
 
+$(obj)/annibale-sm8750-overlay.dtbo: DTC_INCLUDE += $(srctree)/../sm8750-modules/qcom/opensource/synx-kernel
+
 SUN_BOARDS += \
 		annibale-sm8750-overlay.dtbo \
 		sun-mtp-3.5mm-kiwi-v8-overlay.dtbo \
@@ -48,10 +50,20 @@ SUN_BOARDS += \
 NOAPQ_SUN_BOARDS += \
 		 sun-rumi-overlay.dtbo
 
+# Keep existing combined names while selecting Annibale-specific base trees.
+ANNIBALE_BOARD := annibale-sm8750-overlay.dtbo
+ANNIBALE_BASES := $(SUN_BASE_DTB) $(SUN_APQ_BASE_DTB)
+$(foreach b,$(ANNIBALE_BASES),$(eval $(basename $b)-$(basename $(ANNIBALE_BOARD))-dtbs := annibale-$b $(ANNIBALE_BOARD)))
 sun-dtb-$(CONFIG_ARCH_SUN) += \
-	$(call add-overlays, $(SUN_BOARDS) $(NOAPQ_SUN_BOARDS),$(SUN_BASE_DTB))\
-	$(call add-overlays, $(SUN_BOARDS) $(APQ_SUN_BOARDS),$(SUN_APQ_BASE_DTB))
+	$(SUN_BASE_DTB:%.dtb=%-annibale-sm8750-overlay.dtb) \
+	$(call add-overlays, $(filter-out $(ANNIBALE_BOARD),$(SUN_BOARDS)) $(NOAPQ_SUN_BOARDS),$(SUN_BASE_DTB))\
+	$(SUN_APQ_BASE_DTB:%.dtb=%-annibale-sm8750-overlay.dtb) \
+	$(call add-overlays, $(filter-out $(ANNIBALE_BOARD),$(SUN_BOARDS)) $(APQ_SUN_BOARDS),$(SUN_APQ_BASE_DTB))
 sun-overlays-dtb-$(CONFIG_ARCH_SUN) += $(SUN_BOARDS) $(NOAPQ_SUN_BOARDS) $(SUN_BASE_DTB) $(SUN_APQ_BASE_DTB)
+
+# Separate raw install set. Generic SUN bases share the same selector IDs.
+annibale-overlays-dtb-$(CONFIG_ARCH_SUN) := $(ANNIBALE_BOARD) \
+	$(addprefix annibale-,$(ANNIBALE_BASES))
 
 TUNA_BASE_DTB += tuna.dtb tuna7.dtb
 TUNA_APQ_BASE_DTB += tunap.dtb

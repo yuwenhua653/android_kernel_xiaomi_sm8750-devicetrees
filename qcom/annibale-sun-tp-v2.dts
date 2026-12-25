@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: BSD-3-Clause
+#include "sun-tp-v2.dts"
+#include "annibale-vm.dtsi"
+#include "annibale-sun-peripherals.dtsi"

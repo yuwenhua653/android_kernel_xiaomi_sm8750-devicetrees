@@ -13,6 +13,62 @@ from annibale_fdt import Fdt, cells
 from validate_annibale_interactive import check as check_interactive, require
 
 
+def check_fastrpc(tree, ph):
+    """Require the public dsp/sun/sun-dsp.dtsi channels and their suppliers."""
+    nodes = tree.nodes
+
+    def active(path):
+        while path:
+            require(nodes[path].get('status', b'okay\0') in (b'ok\0', b'okay\0'),
+                    f'FastRPC path disabled: {path}')
+            path = path.rsplit('/', 1)[0]
+
+    heap, smmu = tree.symbol('adsp_mem_heap'), tree.symbol('apps_smmu')
+    active(heap)
+    active(smmu)
+    require(nodes[heap].get('compatible') == b'shared-dma-pool\0' and
+            cells(nodes[heap].get('size', b'')) == [0, 12 << 20], 'wrong ADSP heap')
+    require(cells(nodes[smmu].get('#iommu-cells', b'')) == [2], 'wrong SMMU cell count')
+    channels, cbs = {}, set()
+    for label, regs, pds, count in (
+            ('adsp', (3, 4, 5, 6, 7, 8), (1, 3, 2, 5, 7, 7), 13),
+            ('cdsp', (1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14),
+             (1, 7, 7, 7, 9, 9, 9, 9, 6, 9, 9, 9), 47)):
+        channel = tree.symbol(f'remoteproc_{label}_glink') + '/qcom,fastrpc'
+        props = nodes.get(channel, {})
+        require(props.get('compatible') == b'qcom,fastrpc\0' and
+                props.get('label') == label.encode() + b'\0' and
+                props.get('qcom,glink-channels') == b'fastrpcglink-apps-dsp\0' and
+                'qcom,non-secure-domain' not in props, f'bad FastRPC channel: {label}')
+        if label == 'adsp':
+            refs = cells(props.get('memory-region', b''))
+            require(len(refs) == 1 and ph.get(refs[0]) == heap and
+                    cells(props.get('qcom,vmids', b'')) == [22, 37], 'wrong ADSP binding')
+        else:
+            require(cells(props.get('qcom,fastrpc-gids', b'')) == [2908], 'wrong CDSP GID')
+        children = tree.children(channel)
+        require(len(children) == len(regs), f'wrong FastRPC CB count: {label}')
+        mappings = 0
+        for i, (reg, pd) in enumerate(zip(regs, pds), 1):
+            path = f'{channel}/compute-cb@{i}'
+            cb = nodes.get(path, {})
+            require(cb.get('compatible') == b'qcom,fastrpc-compute-cb\0' and
+                    cells(cb.get('reg', b'')) == [reg] and cells(cb.get('pd-type', b'')) == [pd],
+                    f'wrong FastRPC context: {path}')
+            active(path)
+            ids = cells(cb.get('iommus', b''))
+            require(ids and len(ids) % 3 == 0 and all(ph.get(h) == smmu for h in ids[::3]),
+                    f'wrong FastRPC SMMU provider: {path}')
+            mappings += len(ids) // 3
+            cbs.add(path)
+        require(mappings == count, f'bad FastRPC stream count: {label}')
+        channels[label] = {'contexts': len(children), 'iommu_mappings': mappings}
+    require(cbs == {p for p, n in nodes.items()
+                    if n.get('compatible') == b'qcom,fastrpc-compute-cb\0'},
+            'unexpected FastRPC context outside AP channels')
+    return channels
+
+
 def check(tree, revision):
     require(revision in ('v1', 'v2'), 'unknown SoC revision')
     nodes = tree.nodes
@@ -58,7 +114,7 @@ def check(tree, revision):
         require(any(r['provider'] == tree.symbol(label) for r in references),
                 'missing media supplier: ' + label)
     return {'video_node': video, 'eva_node': eva, 'revision': revision,
-            'provider_references': references}
+            'provider_references': references, 'fastrpc': check_fastrpc(tree, ph)}
 
 
 def main():
@@ -134,6 +190,15 @@ def main():
         wrong_board = deepcopy(tree)
         wrong_board.nodes['/']['qcom,board-id'] = bytes(8)
         mutations.append(wrong_board)
+        no_adsp = deepcopy(tree)
+        adsp = tree.symbol('remoteproc_adsp_glink') + '/qcom,fastrpc'
+        del no_adsp.nodes[adsp]
+        mutations.append(no_adsp)
+        wrong_stream = deepcopy(tree)
+        cb = tree.symbol('remoteproc_cdsp_glink') + '/qcom,fastrpc/compute-cb@1'
+        data = wrong_stream.nodes[cb]['iommus']
+        wrong_stream.nodes[cb]['iommus'] = bytes(4) + data[4:]
+        mutations.append(wrong_stream)
         for mutated in mutations:
             try:
                 check(mutated, rev)
@@ -144,7 +209,7 @@ def main():
         rows.append({'base': base, 'family': family, 'display_mode': row['display_mode'], **evidence,
                      'sha256': hashlib.sha256(result.read_bytes()).hexdigest()})
     report = {'status': 'passed', 'compositions': rows, 'flashable': False, 'boot_verified': False,
-              'negative_checks': len(rows) * 4, 'selector_checks': 8,
+              'negative_checks': len(rows) * 6, 'selector_checks': 8,
               'scope': '32 real compositions, explicit SoC revision, Annibale IDs, media phandle providers and prior interactive binding checks. Not complete DT schema/GPIO/firmware/HAL or bootloader selection validation.'}
     (out / 'validation.json').write_text(json.dumps(report, indent=2) + '\n')
     print(f'PASS: {len(rows)} multimedia compositions; NOT boot-qualified')

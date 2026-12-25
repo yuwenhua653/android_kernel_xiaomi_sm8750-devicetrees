@@ -26,3 +26,11 @@ class Fdt:
   return r
 
 def cells(b):return list(struct.unpack('>'+str(len(b)//4)+'I',b))
+
+
+def board_source(relative):
+    """Keep modem peripherals and OEMVM choices local to this board."""
+    if relative in ('sun', 'sun-tp', 'sun-v2', 'sun-tp-v2',
+                    'sunp', 'sunp-tp', 'sunp-v2', 'sunp-tp-v2'):
+        return 'annibale-' + relative + '.dts'
+    return relative + '.dts'

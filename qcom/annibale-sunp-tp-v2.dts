@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: BSD-3-Clause
+#include "sunp-tp-v2.dts"
+#include "annibale-vm.dtsi"
+
+/ {
+	qcom,msm-id = <0x100027f 0x20000>;
+};
