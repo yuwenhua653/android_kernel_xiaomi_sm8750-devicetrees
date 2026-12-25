@@ -104,7 +104,40 @@ def check_memory(tree):
             cells(n['peer-name']) == [4] and n.get('xiaomi,master') == b'', 'invalid MiTEE channel')
 
 
+def check_inventory(tree):
+    """Resolve the UFS and RPMh providers used by mi_memory and mi_power."""
+    nodes = tree.nodes
+
+    def enabled(compatible):
+        return [p for p, props in nodes.items()
+                if compatible in props.get('compatible', b'').split(b'\0') and active(nodes, p)]
+
+    # The driver ignores secondary controllers and does not use a fixed instance ID.
+    primary = [p for p in enabled(b'qcom,ufshc') if 'secondary-storage' not in nodes[p]]
+    require(primary == ['/soc/ufshc@1d84000'], 'expected one primary UFS controller')
+    require(nodes[primary[0]].get('reg', b'')[:8] == bytes.fromhex('01d84000 00003000'),
+            'unexpected UFS host window')
+    # DDR identity and size are optional bootloader additions to /memory.
+    require(nodes.get('/memory', {}).get('device_type') == b'memory\0', 'missing memory node')
+
+    stats = enabled(b'qcom,rpmh-stats-v4')
+    require(stats == ['/soc/ram@c3f0000'], 'unexpected RPMh statistics provider')
+    record = nodes[stats[0]]
+    require(record.get('reg') == bytes.fromhex('0c3f0000 00000400'),
+            'unexpected RPMh statistics window')
+    require(record.get('ss-name') == b'modem\0adsp\0adsp_island\0cdsp\0apss\0',
+            'unexpected RPMh subsystem list')
+    ref = record.get('qcom,qmp', b'')
+    require(len(ref) == 4, 'invalid statistics QMP reference')
+    supplier = phandles(tree).get(cells(ref)[0])
+    require(supplier == '/soc/power-controller@c300000' and
+            supplier in enabled(b'qcom,aoss-qmp') and
+            nodes[supplier].get('reg', b'')[:8] == bytes.fromhex('0c300000 00000400'),
+            'statistics QMP must resolve to the active AOSS controller')
+
+
 def check_services(tree):
+    check_inventory(tree)
     nodes = tree.nodes
     bus = tree.symbol('qupv3_se3_i2c')
     slots = [p for p in tree.children(bus) if active(nodes, p) and
@@ -148,6 +181,11 @@ def check_rejections(tree, base):
     reject(check_memory, '/soc/gh-secure-vm-loader@1', 'memory-region', other, 'invalid Gunyah')
     reject(check_memory, '/soc/gh-secure-vm-loader@1', 'virtio-backends',
            tree.nodes['/soc/gh-secure-vm-loader@0']['virtio-backends'], 'unexpected OEMVM')
+    reject(check_inventory, '/soc/ufshc@1d84000', 'secondary-storage', b'', 'primary UFS')
+    reject(check_inventory, '/soc/ram@c3f0000', 'reg', bytes.fromhex('0c3f0000 00000100'),
+           'statistics window')
+    reject(check_inventory, '/soc/ram@c3f0000', 'qcom,qmp', bytes(4), 'active AOSS')
+    reject(check_inventory, '/soc/power-controller@c300000', 'status', b'disabled\0', 'active AOSS')
     reject(check_services, tree.symbol('wcd_usbss'), 'status', b'okay\0', 'USB-C switch')
     reject(data, '/soc/ipclite/cam/ipclite_signal_2', 'interrupts', bytes(12), 'IPCLite signal')
     if not base.startswith('sunp'):
